@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.models.document import Document
 
 
-def create_document(db: Session, filename: str, file_type: str) -> Document:
+def create_document(db: Session, filename: str, 
+                    file_type: str, storage_path: str | None = None,) -> Document:
     document = Document(filename=filename, file_type=file_type)
     db.add(document)
     db.commit()

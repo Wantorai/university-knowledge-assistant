@@ -15,3 +15,9 @@ def save_file(file_content: bytes, original_filename: str) -> str:
     file_path.write_bytes(file_content)
 
     return str(file_path.relative_to(PROJECT_ROOT))
+
+
+
+def delete_file(storage_path: str) -> None:
+    file_path = PROJECT_ROOT / storage_path
+    file_path.unlink(missing_ok=True)

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.schemas.document import DocumentResponse
 from app.services.document_service import create_document
-from app.services.file_storage import save_file
+from app.services.file_storage import save_file, delete_file
 
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -33,9 +33,15 @@ async def upload_document(
 ):
     
     
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required.",
+        )
+
     extension = (
         "." + file.filename.rsplit(".", 1)[-1].lower()
-        if file.filename and "." in file.filename
+        if "." in file.filename
         else ""
     )
 
@@ -59,22 +65,20 @@ async def upload_document(
             detail="Uploaded file is empty.",
         )
 
-    if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Filename is required.",
-        )
 
     storage_path = save_file(content, file.filename)
 
-    document = create_document(
-        db=db,
-        filename=file.filename,
-        file_type=ALLOWED_EXTENSIONS[extension],
-    )
+    try:
+        document = create_document(
+            db=db,
+            filename=file.filename,
+            file_type=ALLOWED_EXTENSIONS[extension],
+            storage_path=storage_path,
+        )
 
-    document.storage_path = storage_path
-    db.commit()
-    db.refresh(document)
+        return document
 
-    return document
+    except Exception:
+        db.rollback()
+        delete_file(storage_path)
+        raise
