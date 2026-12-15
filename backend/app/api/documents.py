@@ -1,0 +1,80 @@
+﻿
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.db.session import SessionLocal
+from app.schemas.document import DocumentResponse
+from app.services.document_service import create_document
+from app.services.file_storage import save_file
+
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+MAX_FILE_SIZE = 20 * 1024 * 1024
+
+ALLOWED_EXTENSIONS = {
+    ".pdf": "pdf",
+    ".docx": "docx",
+}
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@router.post("/upload", response_model=DocumentResponse, status_code=201)
+async def upload_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    
+    
+    extension = (
+        "." + file.filename.rsplit(".", 1)[-1].lower()
+        if file.filename and "." in file.filename
+        else ""
+    )
+
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF and DOCX files are supported.",
+        )
+
+    content = await file.read(MAX_FILE_SIZE + 1)
+
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="File size exceeds the 20 MB limit.",
+        )
+
+    if not content:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty.",
+        )
+
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required.",
+        )
+
+    storage_path = save_file(content, file.filename)
+
+    document = create_document(
+        db=db,
+        filename=file.filename,
+        file_type=ALLOWED_EXTENSIONS[extension],
+    )
+
+    document.storage_path = storage_path
+    db.commit()
+    db.refresh(document)
+
+    return document
