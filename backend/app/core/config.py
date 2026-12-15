@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     POSTGRES_USER: str = "university_user"
     POSTGRES_PASSWORD: SecretStr = SecretStr("")
     POSTGRES_PORT: int = Field(default=5433, ge=1, le=65535)
+    REDIS_PASSWORD: SecretStr = Field(default=SecretStr(""))
+    REDIS_PORT: int = Field(default=6379, ge=1, le=65535)
 
     @property
     def DATABASE_URL(self) -> URL:

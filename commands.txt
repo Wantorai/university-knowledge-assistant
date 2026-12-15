@@ -3,3 +3,15 @@ docker exec -it university-knowledge-assistant-postgres-1 psql -U university_use
 SELECT * FROM documents;
 ---or---
 docker exec university-knowledge-assistant-postgres-1 psql -U university_user -d university_assistant -c "SELECT id, filename, file_type, status, storage_path FROM documents;"
+
+
+
+# Start worker
+python -m celery -A app.core.celery_app:celery_app worker --loglevel=info --pool=solo
+
+
+
+# Test 
+python -c "from app.tasks.document_tasks import test_task; result = test_task.delay('Roman'); print(result.id)"
+python -c "from celery.result import AsyncResult; from app.core.celery_app import celery_app; result = AsyncResult('3b2e1d81-6977-45f5-93d5-bad382807398', app=celery_app); print(result.get(timeout=10))"
+
