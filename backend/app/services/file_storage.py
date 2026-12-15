@@ -14,7 +14,7 @@ def save_file(file_content: bytes, original_filename: str) -> str:
     file_path = UPLOAD_DIR / unique_filename
     file_path.write_bytes(file_content)
 
-    return str(file_path.relative_to(PROJECT_ROOT))
+    return file_path.relative_to(PROJECT_ROOT).as_posix()
 
 
 

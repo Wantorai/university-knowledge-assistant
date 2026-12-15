@@ -15,3 +15,8 @@ python -m celery -A app.core.celery_app:celery_app worker --loglevel=info --pool
 python -c "from app.tasks.document_tasks import test_task; result = test_task.delay('Roman'); print(result.id)"
 python -c "from celery.result import AsyncResult; from app.core.celery_app import celery_app; result = AsyncResult('3b2e1d81-6977-45f5-93d5-bad382807398', app=celery_app); print(result.get(timeout=10))"
 
+
+
+# Example migration
+python -m alembic revision --autogenerate -m "create document chunks table"
+python -m alembic upgrade head
