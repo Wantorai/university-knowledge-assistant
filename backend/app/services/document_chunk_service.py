@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.models.document_chunk import DocumentChunk
 
+from app.services.embedding_service import get_embedding
+
 
 def create_document_chunks(
     db: Session,
@@ -59,3 +61,50 @@ def delete_document_chunks(
     db.commit()
 
     return len(chunks)
+
+
+def generate_chunk_embeddings(
+    db: Session,
+    document_id: uuid.UUID,
+) -> int:
+    chunks = get_document_chunks(db, document_id)
+
+    if not chunks:
+        return 0
+
+    try:
+        for chunk in chunks:
+            chunk.embedding = get_embedding(chunk.content)
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return len(chunks)
+
+
+
+def search_similar_chunks(
+    db: Session,
+    query: str,
+    limit: int = 5,
+) -> list[tuple[DocumentChunk, float]]:
+    query_embedding = get_embedding(query)
+
+    distance = DocumentChunk.embedding.cosine_distance(query_embedding)
+
+    statement = (
+        select(DocumentChunk, distance.label("distance"))
+        .where(DocumentChunk.embedding.is_not(None))
+        .order_by(distance)
+        .limit(limit)
+    )
+
+    result = db.execute(statement)
+
+    return [
+        (chunk, distance)
+        for chunk, distance in result.all()
+    ]

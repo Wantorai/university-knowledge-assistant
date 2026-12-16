@@ -11,6 +11,20 @@ python -m celery -A app.core.celery_app:celery_app worker --loglevel=info --pool
 
 
 
+# Send to Celery to work
+python -c "from app.tasks.document_tasks import process_document; result = process_document.delay('37e84fc0-fe72-4212-b138-11ca892bfbc9'); print('Task ID:', result.id)"
+
+
+
+# Check status
+docker exec university-knowledge-assistant-postgres-1 psql -U university_user -d university_assistant -c "SELECT id, filename, status FROM documents WHERE id = '37e84fc0-fe72-4212-b138-11ca892bfbc9';"
+
+# Check chunks and embedings
+docker exec university-knowledge-assistant-postgres-1 psql -U university_user -d university_assistant -c "SELECT COUNT(*) AS total_chunks, COUNT(embedding) AS chunks_with_embeddings FROM document_chunks WHERE document_id = '37e84fc0-fe72-4212-b138-11ca892bfbc9';"
+
+
+
+
 # Test 
 python -c "from app.tasks.document_tasks import test_task; result = test_task.delay('Roman'); print(result.id)"
 python -c "from celery.result import AsyncResult; from app.core.celery_app import celery_app; result = AsyncResult('3b2e1d81-6977-45f5-93d5-bad382807398', app=celery_app); print(result.get(timeout=10))"
@@ -20,3 +34,6 @@ python -c "from celery.result import AsyncResult; from app.core.celery_app impor
 # Example migration
 python -m alembic revision --autogenerate -m "create document chunks table"
 python -m alembic upgrade head
+
+
+

@@ -6,6 +6,7 @@ from app.services.document_service import get_document_by_id, update_document_st
 from app.services.document_chunk_service import (
     create_document_chunks,
     delete_document_chunks,
+    generate_chunk_embeddings,
 )
 from app.services.document_extraction import extract_text
 from app.services.chunking import chunk_text
@@ -47,6 +48,7 @@ def process_document(document_id: str) -> str:
 
         delete_document_chunks(db, document_uuid)
         create_document_chunks(db, document_uuid, chunks)
+        generate_chunk_embeddings(db, document_uuid)
 
         update_document_status(db, document_uuid, "processed")
 
