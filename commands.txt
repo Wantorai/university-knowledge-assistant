@@ -37,3 +37,11 @@ python -m alembic upgrade head
 
 
 
+# Project piplene
+
+1. Извлечь текст из PDF/DOCX.
+2. Разбить текст на chunks.
+3. Сохранить chunks в PostgreSQL.
+4. Сгенерировать embeddings через Ollama.
+5. Сохранить embeddings в pgvector.
+6. Перевести документ в статус processed.
