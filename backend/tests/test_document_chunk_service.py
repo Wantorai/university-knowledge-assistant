@@ -287,3 +287,60 @@ def test_search_similar_chunks_with_custom_limit(db, monkeypatch):
     statement = db.execute.call_args.args[0]
 
     assert statement._limit_clause.value == 3                    
+
+
+
+
+def test_search_similar_chunks_with_document_id(db, monkeypatch):
+    document_id = uuid.uuid4()
+
+    monkeypatch.setattr(
+        document_chunk_service,
+        "get_embedding",
+        Mock(return_value=[0.1] * 768),
+    )
+
+    db.execute.return_value.all.return_value = []
+
+    document_chunk_service.search_similar_chunks(
+        db,
+        "How does AI help employees?",
+        document_id=document_id,
+    )
+
+    db.execute.assert_called_once()
+
+    statement = db.execute.call_args.args[0]
+    where_conditions = statement.whereclause.clauses
+
+    assert any(
+        condition.compare(
+            DocumentChunk.document_id == document_id
+        )
+        for condition in where_conditions
+    )
+
+
+
+
+def test_search_similar_chunks_without_document_id(db, monkeypatch):
+    monkeypatch.setattr(
+        document_chunk_service,
+        "get_embedding",
+        Mock(return_value=[0.1] * 768),
+    )
+
+    db.execute.return_value.all.return_value = []
+
+    document_chunk_service.search_similar_chunks(
+        db,
+        "How does AI help employees?",
+    )
+
+    db.execute.assert_called_once()
+
+    statement = db.execute.call_args.args[0]
+
+    assert statement.whereclause.compare(
+        DocumentChunk.embedding.is_not(None)
+    )

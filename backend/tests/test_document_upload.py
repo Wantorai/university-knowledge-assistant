@@ -85,6 +85,13 @@ def test_upload_document_success(client, tmp_path, monkeypatch):
         documents_api, "create_document", create_document_mock
     )
 
+    delay_mock = Mock()
+    monkeypatch.setattr(
+        documents_api.process_document,
+        "delay",
+        delay_mock,
+    )
+
     response = test_client.post(
         "/documents/upload",
         files={"file": ("lecture.pdf", b"PDF content", "application/pdf")},
@@ -99,6 +106,8 @@ def test_upload_document_success(client, tmp_path, monkeypatch):
     assert saved_files[0].read_bytes() == b"PDF content"
 
     create_document_mock.assert_called_once()
+
+    delay_mock.assert_called_once_with(str(expected_document.id))
 
 
 
@@ -131,3 +140,53 @@ def test_upload_document_rejects_unsupported_format(client):
         "Only PDF and DOCX files are supported."
     )
     db.commit.assert_not_called()        
+
+
+
+def test_upload_document_returns_503_when_task_enqueue_fails(
+    client, monkeypatch
+):
+    test_client, db = client
+
+    expected_document = SimpleNamespace(
+        id=uuid.uuid4(),
+        filename="lecture.pdf",
+        file_type="pdf",
+        status="uploaded",
+        created_at=datetime.now(timezone.utc),
+    )
+
+    monkeypatch.setattr(
+        documents_api,
+        "create_document",
+        Mock(return_value=expected_document),
+    )
+
+    delay_mock = Mock(side_effect=Exception("Redis unavailable"))
+    monkeypatch.setattr(
+        documents_api.process_document,
+        "delay",
+        delay_mock,
+    )
+
+    update_status_mock = Mock()
+    monkeypatch.setattr(
+        documents_api,
+        "update_document_status",
+        update_status_mock,
+    )
+
+    response = test_client.post(
+        "/documents/upload",
+        files={"file": ("lecture.pdf", b"PDF content", "application/pdf")},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "Document was uploaded, but background processing could not be started."
+    )
+
+    delay_mock.assert_called_once_with(str(expected_document.id))
+    update_status_mock.assert_called_once_with(
+        db, expected_document.id, "failed"
+        )

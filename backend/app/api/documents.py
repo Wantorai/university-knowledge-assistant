@@ -6,7 +6,15 @@ from app.db.session import SessionLocal
 from app.schemas.document import DocumentResponse
 from app.services.document_service import create_document
 from app.services.file_storage import save_file, delete_file
+from app.tasks.document_tasks import process_document
 
+from typing import cast
+from celery import Task
+
+from app.services.document_service import (
+    create_document,
+    update_document_status,
+)
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -26,13 +34,12 @@ def get_db():
         db.close()
 
 
+
 @router.post("/upload", response_model=DocumentResponse, status_code=201)
 async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    
-    
     if not file.filename:
         raise HTTPException(
             status_code=400,
@@ -65,7 +72,6 @@ async def upload_document(
             detail="Uploaded file is empty.",
         )
 
-
     storage_path = save_file(content, file.filename)
 
     try:
@@ -76,9 +82,26 @@ async def upload_document(
             storage_path=storage_path,
         )
 
-        return document
-
     except Exception:
         db.rollback()
         delete_file(storage_path)
         raise
+
+    try:
+        cast(Task, process_document).delay(str(document.id))
+
+    except Exception as exc:
+        try:
+            update_document_status(db, document.id, "failed")
+        except Exception:
+            db.rollback()
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Document was uploaded, but background processing "
+                "could not be started."
+            ),
+        ) from exc
+
+    return document

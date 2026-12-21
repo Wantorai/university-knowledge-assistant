@@ -86,10 +86,12 @@ def generate_chunk_embeddings(
 
 
 
+
 def search_similar_chunks(
     db: Session,
     query: str,
     limit: int = 5,
+    document_id: uuid.UUID | None = None,
 ) -> list[tuple[DocumentChunk, float]]:
     query_embedding = get_embedding(query)
 
@@ -98,6 +100,15 @@ def search_similar_chunks(
     statement = (
         select(DocumentChunk, distance.label("distance"))
         .where(DocumentChunk.embedding.is_not(None))
+    )
+
+    if document_id is not None:
+        statement = statement.where(
+            DocumentChunk.document_id == document_id
+        )
+
+    statement = (
+        statement
         .order_by(distance)
         .limit(limit)
     )
