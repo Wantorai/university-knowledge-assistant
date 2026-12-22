@@ -1,7 +1,7 @@
 ﻿
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.document_chunk import DocumentChunk
@@ -118,4 +118,84 @@ def search_similar_chunks(
     return [
         (chunk, distance)
         for chunk, distance in result.all()
+    ]
+
+
+
+def search_keyword_chunks(
+    db: Session,
+    query: str,
+    limit: int = 5,
+    document_id: uuid.UUID | None = None,
+) -> list[tuple[DocumentChunk, float]]:
+    search_vector = func.to_tsvector("english", DocumentChunk.content)
+
+    search_query = func.to_tsquery(
+        "english",
+        " | ".join(query.split()),
+    )
+
+    rank = func.ts_rank(search_vector, search_query)
+
+    statement = (
+        select(DocumentChunk, rank.label("rank"))
+        .where(search_vector.bool_op("@@")(search_query))
+    )
+
+    if document_id is not None:
+        statement = statement.where(
+            DocumentChunk.document_id == document_id
+        )
+
+    statement = statement.order_by(rank.desc()).limit(limit)
+
+    result = db.execute(statement)
+
+    return [(chunk, score) for chunk, score in result.all()]
+
+
+
+def hybrid_search_chunks(
+    db: Session,
+    query: str,
+    limit: int = 5,
+    document_id: uuid.UUID | None = None,
+) -> list[tuple[DocumentChunk, float]]:
+    candidate_limit = max(limit * 2, 10)
+
+    semantic_results = search_similar_chunks(
+        db=db,
+        query=query,
+        limit=candidate_limit,
+        document_id=document_id,
+    )
+
+    keyword_results = search_keyword_chunks(
+        db=db,
+        query=query,
+        limit=candidate_limit,
+        document_id=document_id,
+    )
+
+    scores: dict[uuid.UUID, float] = {}
+    chunks: dict[uuid.UUID, DocumentChunk] = {}
+
+    k = 60
+
+    for results in (semantic_results, keyword_results):
+        for rank, (chunk, _) in enumerate(results, start=1):
+            chunk_id = chunk.id
+
+            chunks[chunk_id] = chunk
+            scores[chunk_id] = scores.get(chunk_id, 0) + 1 / (k + rank)
+
+    ranked_chunks = sorted(
+        scores.items(),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+    return [
+        (chunks[chunk_id], score)
+        for chunk_id, score in ranked_chunks[:limit]
     ]
