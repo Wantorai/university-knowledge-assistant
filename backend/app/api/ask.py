@@ -1,7 +1,7 @@
 ﻿
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.documents import get_db
@@ -18,11 +18,19 @@ def ask_question(
     request: AskRequest,
     db: Session = Depends(get_db),
 ):
-    document_id = (
-        uuid.UUID(request.document_id)
-        if request.document_id is not None
-        else None
-    )
+    print("ASK ENDPOINT STARTED", flush=True)
+    
+    try:
+        document_id = (
+            uuid.UUID(request.document_id)
+            if request.document_id is not None
+            else None
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid document_id. Expected a valid UUID.",
+        )
 
     results = search_similar_chunks(
         db=db,
@@ -30,6 +38,20 @@ def ask_question(
         limit=request.limit,
         document_id=document_id,
     )
+
+    distance_threshold = 0.35
+
+    results = [
+        (chunk, distance)
+        for chunk, distance in results
+        if distance <= distance_threshold
+    ]
+
+    if not results:
+        return AskResponse(
+            answer="I couldn't find relevant information in the provided documents.",
+            sources=[],
+        )
 
     sources = [
         SearchResult(
