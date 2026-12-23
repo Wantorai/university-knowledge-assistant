@@ -11,14 +11,24 @@ def generate_answer(query: str, context: str) -> str:
 
     url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat"
 
+
+
     prompt = (
-        "Answer directly using only the provided context. "
-        "Do not include reasoning or explanations of your thought process. "
-        "If the context does not contain the answer, say that "
-        "there is not enough information.\n\n"
+        "/no_think\n"
+        "Answer the question using only the provided context.\n"
+        "For questions containing multiple parts, evaluate each part independently.\n"
+        "IMPORTANT: Do not say that information is missing if the context "
+        "contains a relevant fact that partially answers the question.\n"
+        "Include all relevant facts explicitly stated in the context.\n"
+        "If a requested detail is missing, explain exactly which detail is missing "
+        "without discarding the information that is available.\n"
+        "Do not assume facts or invent missing details.\n"
+        "Do not include reasoning or explanations of your thought process.\n\n"
         f"Context:\n{context}\n\n"
         f"Question:\n{query}"
     )
+
+
 
     payload = {
         "model": settings.OLLAMA_GENERATION_MODEL,
@@ -31,7 +41,7 @@ def generate_answer(query: str, context: str) -> str:
         "think": False,
         "stream": False,
         "options": {
-            "num_predict": 512
+            "num_predict": 256
         },
     }
 
@@ -52,13 +62,6 @@ def generate_answer(query: str, context: str) -> str:
 
     answer = data.get("message", {}).get("content", "").strip()
 
-    # Remove the reasoning block if Qwen3 includes it.
-    if "</think>" in answer:
-        answer = answer.rsplit("</think>", 1)[1].strip()
-    elif "<think>" in answer:
-        raise ValueError("Ollama returned an incomplete thinking block.")
-
-    if not answer:
-        raise ValueError("Ollama returned an empty answer.")
+    answer = answer.strip()
 
     return answer

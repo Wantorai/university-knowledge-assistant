@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     OLLAMA_EMBEDDING_DIMENSION: int = Field(default=768, gt=0)
     OLLAMA_TIMEOUT: float = Field(default=30, gt=0)
     OLLAMA_GENERATION_ENDPOINT: str = "/api/generate"
-    OLLAMA_GENERATION_MODEL: str = "qwen3:4b"
+    OLLAMA_GENERATION_MODEL: str = "qwen3:4b-instruct-2507-q4_K_M"
     POSTGRES_DB: str = "university_assistant"
     POSTGRES_USER: str = "university_user"
     POSTGRES_PASSWORD: SecretStr = SecretStr("")

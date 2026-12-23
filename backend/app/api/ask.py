@@ -39,7 +39,7 @@ def ask_question(
         document_id=document_id,
     )
 
-    distance_threshold = 0.35
+    distance_threshold = 0.30
 
     results = [
         (chunk, distance)
