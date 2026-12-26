@@ -10,10 +10,15 @@ from app.tasks.document_tasks import process_document
 
 from typing import cast
 from celery import Task
+import uuid
+
 
 from app.services.document_service import (
     create_document,
     update_document_status,
+    get_documents,
+    get_document_by_id,
+    delete_document,
 )
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -32,6 +37,42 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+@router.get("", response_model=list[DocumentResponse])
+def list_documents(db: Session = Depends(get_db)):
+    return get_documents(db)
+
+
+
+@router.delete("/{document_id}")
+def remove_document(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+):
+    document = get_document_by_id(db, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found.",
+        )
+
+    if document.status == "processing":
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete a document while it is being processed.",
+        )
+
+    storage_path = document.storage_path
+
+    if storage_path:
+        delete_file(storage_path)
+
+    delete_document(db, document_id)
+
+    return {"message": "Document deleted successfully."}
+
 
 
 

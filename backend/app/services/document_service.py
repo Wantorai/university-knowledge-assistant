@@ -6,6 +6,12 @@ from sqlalchemy.orm import Session
 from app.models.document import Document
 
 
+def get_documents(db: Session) -> list[Document]:
+    statement = select(Document).order_by(Document.created_at.desc())
+    result = db.execute(statement)
+    return list(result.scalars().all())
+
+
 def create_document(db: Session, filename: str, 
                     file_type: str, storage_path: str | None = None,) -> Document:
     document = Document(filename=filename, file_type=file_type, storage_path=storage_path,)
