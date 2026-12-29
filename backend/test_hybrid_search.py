@@ -19,21 +19,21 @@ try:
     #     db=db,
     #     query="Which technologies and tools are listed in this resume?",
     #     limit=10,
-    #     document_id=document_id,
+    #     document_ids=[document_id],
     # )
 
     semantic_results = search_similar_chunks(
         db=db,
         query="Which technologies and tools are listed in this resume?",
         limit=10,
-        document_id=document_id,
+        document_ids=[document_id],
     )
 
     keyword_results = search_keyword_chunks(
         db=db,
         query="Which technologies and tools are listed in this resume?",
         limit=10,
-        document_id=document_id,
+        document_ids=[document_id],
     )
 
     print("\n=== SEMANTIC SEARCH ===")

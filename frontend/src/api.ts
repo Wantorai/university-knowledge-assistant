@@ -50,3 +50,42 @@ export async function deleteDocument(documentId: string): Promise<void> {
   }
 }
 
+
+
+
+export interface AskSource {
+  document_id: string
+  chunk_index: number
+  content: string
+  distance: number
+}
+
+export interface AskResponse {
+  answer: string
+  sources: AskSource[]
+}
+
+export async function askQuestion(
+  query: string,
+  limit = 5,
+  documentIds?: string[]
+): Promise<AskResponse> {
+  const response = await fetch(`${API_URL}/ask`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      query,
+      limit,
+      document_ids: documentIds?.length ? documentIds : null,
+    }),
+  })
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.detail || `Question failed: ${response.status}`)
+  }
+
+  return response.json()
+}

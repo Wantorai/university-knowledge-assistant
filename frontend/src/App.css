@@ -151,6 +151,77 @@
   background: #e6a94b;
 }
 
+
+/* Document filter */
+
+.document-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 17px;
+  padding: 10px 12px;
+  border: 1px solid #45465b;
+  border-radius: 9px;
+  background: #25263a;
+  color: #d6d3ff;
+  font-size: 14px;
+  min-width: 0;
+}
+
+.document-filter span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-filter button {
+  flex-shrink: 0;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #b8b5ff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.document-filter button:hover {
+  background: #393951;
+  color: #fff;
+}
+
+
+.select-document {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.select-document:hover {
+  color: #bcb5ff;
+}
+
+.select-document.selected {
+  color: #bcb5ff;
+  font-weight: 600;
+}
+
+.select-document:disabled {
+  color: #9294aa;
+  cursor: not-allowed;
+}
+
 /* Main area */
 
 .main {

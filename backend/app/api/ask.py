@@ -8,7 +8,10 @@ from app.api.documents import get_db
 from app.schemas.ask import AskRequest, AskResponse
 from app.schemas.search import SearchResult
 from app.services.answer_service import generate_answer
-from app.services.document_chunk_service import search_similar_chunks
+from app.services.document_chunk_service import (
+    search_similar_chunks,
+    hybrid_search_chunks,
+)
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
@@ -21,31 +24,42 @@ def ask_question(
     print("ASK ENDPOINT STARTED", flush=True)
     
     try:
-        document_id = (
-            uuid.UUID(request.document_id)
-            if request.document_id is not None
+        document_ids = (
+            [uuid.UUID(document_id) for document_id in request.document_ids]
+            if request.document_ids
             else None
         )
     except ValueError:
         raise HTTPException(
             status_code=400,
-            detail="Invalid document_id. Expected a valid UUID.",
+            detail="Invalid document_ids. Expected valid UUIDs.",
         )
 
-    results = search_similar_chunks(
-        db=db,
-        query=request.query,
-        limit=request.limit,
-        document_id=document_id,
-    )
+    if request.search_type == "hybrid":
+        results = hybrid_search_chunks(
+            db=db,
+            query=request.query,
+            limit=request.limit,
+            document_ids=document_ids,
+        )
+    else:
+        results = search_similar_chunks(
+            db=db,
+            query=request.query,
+            limit=request.limit,
+            document_ids=document_ids,
+        )
 
-    distance_threshold = 0.30
+    print("ASK QUERY:", repr(request.query), flush=True)
 
-    results = [
-        (chunk, distance)
-        for chunk, distance in results
-        if distance <= distance_threshold
-    ]
+    if request.search_type == "semantic":
+        distance_threshold = 0.30
+
+        results = [
+            (chunk, distance)
+            for chunk, distance in results
+            if distance <= distance_threshold
+        ]
 
     if not results:
         return AskResponse(
@@ -68,6 +82,12 @@ def ask_question(
     answer = generate_answer(
         query=request.query,
         context=context,
+    )
+
+    print(
+        "ASK RESULTS:",
+        [(chunk.chunk_index, round(distance, 4)) for chunk, distance in results],
+        flush=True,
     )
 
     return AskResponse(

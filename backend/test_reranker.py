@@ -21,7 +21,7 @@ try:
         db=db,
         query=QUERY,
         limit=10,
-        document_id=DOCUMENT_ID,
+        document_ids=[DOCUMENT_ID],
     )
 
     # 2. Load the reranking model.

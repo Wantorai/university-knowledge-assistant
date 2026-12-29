@@ -1,10 +1,13 @@
-﻿
-from fastapi import APIRouter, Depends
+﻿from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.documents import get_db
 from app.schemas.search import SearchRequest, SearchResult
-from app.services.document_chunk_service import search_similar_chunks
+from app.services.document_chunk_service import (
+    search_similar_chunks,
+    hybrid_search_chunks,
+    search_keyword_chunks
+)
 
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -15,12 +18,27 @@ def search_documents(
     request: SearchRequest,
     db: Session = Depends(get_db),
 ):
-    results = search_similar_chunks(
-        db=db,
-        query=request.query,
-        limit=request.limit,
-        document_id=request.document_id,
-    )
+    if request.search_type == "hybrid":
+        results = hybrid_search_chunks(
+            db=db,
+            query=request.query,
+            limit=request.limit,
+            document_ids=request.document_ids,
+        )
+    elif request.search_type == "keyword":
+        results = search_keyword_chunks(
+            db=db,
+            query=request.query,
+            limit=request.limit,
+            document_ids=request.document_ids,
+        )
+    else:
+        results = search_similar_chunks(
+            db=db,
+            query=request.query,
+            limit=request.limit,
+            document_ids=request.document_ids,
+        )
 
     return [
         SearchResult(

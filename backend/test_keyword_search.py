@@ -14,7 +14,7 @@ try:
         db=db,
         query="React Next.js TypeScript Node.js Express PostgreSQL",
         limit=5,
-        document_id=document_id,
+        document_ids=[document_id],
     )
 
     for chunk, score in results:

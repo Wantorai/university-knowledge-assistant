@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy.orm import Session
 
+from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 from app.services import document_chunk_service
 
@@ -291,8 +292,8 @@ def test_search_similar_chunks_with_custom_limit(db, monkeypatch):
 
 
 
-def test_search_similar_chunks_with_document_id(db, monkeypatch):
-    document_id = uuid.uuid4()
+def test_search_similar_chunks_with_multiple_document_ids(db, monkeypatch):
+    document_ids = [uuid.uuid4(), uuid.uuid4()]
 
     monkeypatch.setattr(
         document_chunk_service,
@@ -305,7 +306,7 @@ def test_search_similar_chunks_with_document_id(db, monkeypatch):
     document_chunk_service.search_similar_chunks(
         db,
         "How does AI help employees?",
-        document_id=document_id,
+        document_ids=document_ids,
     )
 
     db.execute.assert_called_once()
@@ -314,16 +315,15 @@ def test_search_similar_chunks_with_document_id(db, monkeypatch):
     where_conditions = statement.whereclause.clauses
 
     assert any(
-        condition.compare(
-            DocumentChunk.document_id == document_id
-        )
+        condition.compare(DocumentChunk.document_id.in_(document_ids))
         for condition in where_conditions
     )
 
 
 
 
-def test_search_similar_chunks_without_document_id(db, monkeypatch):
+@pytest.mark.parametrize("document_ids", [None, []])
+def test_search_similar_chunks_without_document_filter(db, monkeypatch, document_ids):
     monkeypatch.setattr(
         document_chunk_service,
         "get_embedding",
@@ -335,12 +335,96 @@ def test_search_similar_chunks_without_document_id(db, monkeypatch):
     document_chunk_service.search_similar_chunks(
         db,
         "How does AI help employees?",
+        document_ids=document_ids,
     )
 
     db.execute.assert_called_once()
 
     statement = db.execute.call_args.args[0]
 
-    assert statement.whereclause.compare(
-        DocumentChunk.embedding.is_not(None)
+    where_conditions = statement.whereclause.clauses
+    assert any(
+        condition.compare(Document.status == "processed")
+        for condition in where_conditions
+    )
+    assert any(
+        condition.compare(DocumentChunk.embedding.is_not(None))
+        for condition in where_conditions
+    )
+    assert len(where_conditions) == 2
+
+
+def test_search_keyword_chunks_filters_multiple_document_ids(db, monkeypatch):
+    document_ids = [uuid.uuid4(), uuid.uuid4()]
+    db.execute.return_value.all.return_value = []
+
+    result = document_chunk_service.search_keyword_chunks(
+        db,
+        "university assistant",
+        document_ids=document_ids,
+    )
+
+    assert result == []
+    db.execute.assert_called_once()
+    statement = db.execute.call_args.args[0]
+    where_conditions = statement.whereclause.clauses
+    assert any(
+        condition.compare(DocumentChunk.document_id.in_(document_ids))
+        for condition in where_conditions
+    )
+    assert any(
+        condition.compare(Document.status == "processed")
+        for condition in where_conditions
+    )
+
+
+@pytest.mark.parametrize("document_ids", [None, []])
+def test_search_keyword_chunks_without_document_filter(db, document_ids):
+    db.execute.return_value.all.return_value = []
+
+    result = document_chunk_service.search_keyword_chunks(
+        db,
+        "university assistant",
+        document_ids=document_ids,
+    )
+
+    assert result == []
+    statement = db.execute.call_args.args[0]
+    assert len(statement.whereclause.clauses) == 2
+    assert any(
+        condition.compare(Document.status == "processed")
+        for condition in statement.whereclause.clauses
+    )
+
+
+def test_hybrid_search_passes_document_ids_to_both_searches(db, monkeypatch):
+    document_ids = [uuid.uuid4(), uuid.uuid4()]
+    semantic_search = Mock(return_value=[])
+    keyword_search = Mock(return_value=[])
+    monkeypatch.setattr(
+        document_chunk_service, "search_similar_chunks", semantic_search
+    )
+    monkeypatch.setattr(
+        document_chunk_service, "search_keyword_chunks", keyword_search
+    )
+
+    result = document_chunk_service.hybrid_search_chunks(
+        db,
+        "university assistant",
+        limit=5,
+        document_ids=document_ids,
+    )
+
+    assert result == []
+    semantic_search.assert_called_once_with(
+        db=db,
+        query="university assistant",
+        limit=10,
+        document_ids=document_ids,
+    )
+    keyword_search.assert_called_once_with(
+        db=db,
+        query="university assistant",
+        limit=10,
+        document_ids=document_ids,
     )

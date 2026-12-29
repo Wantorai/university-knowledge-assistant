@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 
 from app.services.embedding_service import get_embedding
@@ -91,7 +92,7 @@ def search_similar_chunks(
     db: Session,
     query: str,
     limit: int = 5,
-    document_id: uuid.UUID | None = None,
+    document_ids: list[uuid.UUID] | None = None,
 ) -> list[tuple[DocumentChunk, float]]:
     query_embedding = get_embedding(query)
 
@@ -99,12 +100,14 @@ def search_similar_chunks(
 
     statement = (
         select(DocumentChunk, distance.label("distance"))
+        .join(Document, Document.id == DocumentChunk.document_id)
+        .where(Document.status == "processed")
         .where(DocumentChunk.embedding.is_not(None))
     )
 
-    if document_id is not None:
+    if document_ids:
         statement = statement.where(
-            DocumentChunk.document_id == document_id
+            DocumentChunk.document_id.in_(document_ids)
         )
 
     statement = (
@@ -126,7 +129,7 @@ def search_keyword_chunks(
     db: Session,
     query: str,
     limit: int = 5,
-    document_id: uuid.UUID | None = None,
+    document_ids: list[uuid.UUID] | None = None,
 ) -> list[tuple[DocumentChunk, float]]:
     search_vector = func.to_tsvector("english", DocumentChunk.content)
 
@@ -139,12 +142,14 @@ def search_keyword_chunks(
 
     statement = (
         select(DocumentChunk, rank.label("rank"))
+        .join(Document, Document.id == DocumentChunk.document_id)
+        .where(Document.status == "processed")
         .where(search_vector.bool_op("@@")(search_query))
     )
 
-    if document_id is not None:
+    if document_ids:
         statement = statement.where(
-            DocumentChunk.document_id == document_id
+            DocumentChunk.document_id.in_(document_ids)
         )
 
     statement = statement.order_by(rank.desc()).limit(limit)
@@ -159,22 +164,22 @@ def hybrid_search_chunks(
     db: Session,
     query: str,
     limit: int = 5,
-    document_id: uuid.UUID | None = None,
+    document_ids: list[uuid.UUID] | None = None,
 ) -> list[tuple[DocumentChunk, float]]:
-    candidate_limit = max(limit * 2, 10)
+    candidate_limit = max(limit * 5, 25)
 
     semantic_results = search_similar_chunks(
         db=db,
         query=query,
         limit=candidate_limit,
-        document_id=document_id,
+        document_ids=document_ids,
     )
 
     keyword_results = search_keyword_chunks(
         db=db,
         query=query,
         limit=candidate_limit,
-        document_id=document_id,
+        document_ids=document_ids,
     )
 
     scores: dict[uuid.UUID, float] = {}
